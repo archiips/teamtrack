@@ -23,6 +23,7 @@ export type WorkspaceSummary = {
   role: "instructor" | "student";
   practice?: boolean;
   monitor?: boolean;
+  owner?: boolean;
   classId?: string;
 };
 

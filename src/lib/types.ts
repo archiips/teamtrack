@@ -1,3 +1,5 @@
+import type { RosterStudent } from "./canvas-roster";
+
 export type User = {
   id: string;
   name: string;
@@ -61,6 +63,7 @@ export type Event = {
   at: string;
 };
 export type State = {
+  importedRoster?: RosterStudent[];
   workspaceKind?: "group" | "class";
   checkpoints?: { id: string; title: string; due: string }[];
   integration?: { lastSync: string | null; error: string | null };

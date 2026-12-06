@@ -8,6 +8,7 @@ import {
   Link2,
   Plus,
 } from "lucide-react";
+import { ProfessorProjectSetup } from "./professor-project-setup";
 import type { WorkspaceSummary } from "./onboarding";
 export type ClassSummary = { id: string; name: string };
 export function ProfessorWorkspaces({
@@ -28,6 +29,7 @@ export function ProfessorWorkspaces({
   studentInvite?: string;
 }) {
   const [error, setError] = useState(""),
+    [setupError, setSetupError] = useState(""),
     [busy, setBusy] = useState(false),
     [newClass, setNewClass] = useState(false),
     [choice, setChoice] = useState(
@@ -36,9 +38,9 @@ export function ProfessorWorkspaces({
     [invitation, setInvitation] = useState(
       monitorToken ? `/?monitor=${monitorToken}` : "",
     );
-  async function save(body: unknown, open = false) {
+  async function save(body: unknown, open = false, reportError = setError) {
     setBusy(true);
-    setError("");
+    reportError("");
     try {
       const r = await fetch("/api/workspaces", {
         method: "POST",
@@ -51,7 +53,7 @@ export function ProfessorWorkspaces({
       else await onRefresh();
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      reportError((e as Error).message);
       return false;
     } finally {
       setBusy(false);
@@ -106,6 +108,17 @@ export function ProfessorWorkspaces({
   );
   return (
     <div className="prof-hub">
+      {!monitorToken && !studentInvite && (
+        <ProfessorProjectSetup
+          projects={teams.filter(
+            (workspace) => workspace.owner && !workspace.monitor,
+          )}
+          classes={classes}
+          busy={busy}
+          error={setupError}
+          save={(body, open) => save(body, open, setSetupError)}
+        />
+      )}
       <section className="prof-invite-panel">
         <div className="prof-panel-heading">
           <Link2 size={21} />
@@ -274,8 +287,7 @@ export function ProfessorWorkspaces({
             <GraduationCap size={27} />
             <strong>Your teams will appear here</strong>
             <p>
-              Add your first team using its professor invitation above. You can
-              create the class in the same step.
+              Set up a project or add a team using its professor invitation.
             </p>
           </div>
         )}

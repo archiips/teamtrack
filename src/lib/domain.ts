@@ -8,13 +8,14 @@ const text = (v: unknown, max = 4000) => {
 export function visible(s: State, userId: string): State {
   const u = s.users.find((x) => x.id === userId);
   if (!u || u.active === false) throw Error("Access denied");
-  if (u.role === "instructor") return s;
+  const { importedRoster: _roster, ...publicState } = s;
+  if (u.role === "instructor") return u.owner && !u.monitor ? s : publicState;
   const teams = s.teams.filter((t) => t.memberIds.includes(userId)),
     ids = new Set(teams.map((t) => t.id)),
     tasks = s.tasks.filter((t) => ids.has(t.teamId)),
     ks = new Set(tasks.map((t) => t.id));
   return {
-    ...s,
+    ...publicState,
     teams,
     tasks,
     entries: s.entries.filter((e) => ks.has(e.taskId)),

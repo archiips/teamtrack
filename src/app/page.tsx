@@ -1310,6 +1310,21 @@ export default function Page() {
               </button>
             </div>
           )}
+          {prof && me.owner && !me.monitor && !!s.importedRoster?.length && (
+            <details className="roster-status">
+              <summary>
+                Imported Canvas roster · {s.importedRoster.length}{" "}
+                {s.importedRoster.length === 1 ? "student" : "students"}
+              </summary>
+              <ul>
+                {s.importedRoster.map(({ name, section }, index) => (
+                  <li key={index}>
+                    {name}{section ? ` · ${section}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <div className="project-strip">
             <div>
               <span className="project-mark">

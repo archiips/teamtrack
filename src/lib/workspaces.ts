@@ -1,6 +1,9 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { accountById, accountTables, accountWorkspaceAccess } from "./accounts";
 import { blankState, isGroup, person } from "./domain";
+import { className, classTables } from "./classes";
+import { copyProject } from "./professor-setup";
+import type { RosterStudent } from "./canvas-roster";
 import { practiceState } from "./practice";
 import type { State } from "./types";
 
@@ -21,6 +24,7 @@ export type WorkspaceSummary = {
   role: "instructor" | "student";
   practice?: boolean;
   monitor?: boolean;
+  owner?: boolean;
 };
 
 export async function listWorkspaces(
@@ -42,6 +46,7 @@ export async function listWorkspaces(
       role: r.me.role === "instructor" ? "instructor" : "student",
       practice: !!r.practice,
       monitor: !!r.me.monitor,
+      owner: !!r.me.owner,
     }));
 }
 
@@ -53,30 +58,66 @@ export async function isMember(userId: string, namespace: string) {
 export async function createWorkspace(
   userId: string,
   body: Record<string, unknown>,
+  setup?: {
+    classId: string;
+    newClassName: unknown;
+    source: string;
+    roster?: RosterStudent[];
+  },
 ) {
   const me = await accountById(userId);
   if (!me) throw Error("Please sign in");
   const role = body.role === "instructor" ? "instructor" : "student";
-  const db = await accountTables();
+  if (setup && role !== "instructor") throw Error("Instructor access required");
+  const db = setup ? await classTables() : await accountTables();
+  const newClassName =
+    setup && !setup.classId ? className(setup.newClassName) : null;
+  const classId = setup ? setup.classId || "c_" + randomUUID() : "";
   const namespace = "w_" + randomUUID().replaceAll("-", "").slice(0, 16);
   for (let attempt = 0; ; attempt++) {
     const code = newCode();
-    const state = blankState(
-      {
-        course: String(body.course ?? ""),
-        project: String(body.project ?? ""),
-        description: String(body.description ?? ""),
-        due: String(body.due ?? ""),
-        team: String(body.team ?? ""),
-      },
-      person(me.id, me.name, me.email, role),
-      code,
-    );
+    const creator = person(me.id, me.name, me.email, role);
     try {
       await db.begin(async (tx) => {
+        let course = String(body.course ?? "");
+        if (newClassName) {
+          await tx`INSERT INTO teamtrack_class VALUES(${classId},${me.id},${newClassName})`;
+          course = newClassName;
+        } else if (classId) {
+          const [target] =
+            await tx`SELECT name FROM teamtrack_class WHERE id=${classId} AND owner_id=${me.id}`;
+          if (!target) throw Error("Class access denied");
+          course = target.name;
+        }
+        const due = String(body.due ?? "");
+        let state: State;
+        if (setup?.source) {
+          const [source] = await tx`
+            SELECT s.data FROM teamtrack_member m
+            JOIN teamtrack_state s ON s.id=m.namespace
+            WHERE m.user_id=${me.id} AND m.namespace=${setup.source}`;
+          if (!source)
+            throw Error("Instructor ownership required to reuse this project");
+          state = copyProject(source.data as State, creator, course, due, code);
+        } else {
+          state = blankState(
+            {
+              course,
+              project: String(body.project ?? ""),
+              description: String(body.description ?? ""),
+              due,
+              team: String(body.team ?? ""),
+            },
+            creator,
+            code,
+          );
+        }
+        if (setup?.roster?.length) state.importedRoster = setup.roster;
         await tx`INSERT INTO teamtrack_invite (code,namespace) VALUES (${code},${namespace})`;
         await tx`INSERT INTO teamtrack_state (id,data) VALUES (${namespace},${tx.json(state)})`;
         await tx`INSERT INTO teamtrack_member (user_id,namespace) VALUES (${me.id},${namespace})`;
+        if (classId)
+          await tx`INSERT INTO teamtrack_class_workspace VALUES(${classId},${namespace})`;
       });
       return namespace;
     } catch (e) {

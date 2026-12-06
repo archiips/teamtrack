@@ -5,7 +5,7 @@ import type { State } from "./types";
 const digest = (v: string) => createHash("sha256").update(v).digest("hex");
 export type ClassSummary = { id: string; name: string };
 let ready: Promise<unknown> | undefined;
-async function tables() {
+export async function classTables() {
   const db = await accountTables();
   ready ??= (async () => {
     await db`CREATE TABLE IF NOT EXISTS teamtrack_class (id text PRIMARY KEY, owner_id text NOT NULL, name text NOT NULL)`;
@@ -16,19 +16,23 @@ async function tables() {
   return db;
 }
 export async function listClasses(userId: string): Promise<ClassSummary[]> {
-  const db = await tables();
+  const db = await classTables();
   return (await db`SELECT id,name FROM teamtrack_class WHERE owner_id=${userId} ORDER BY name`) as unknown as ClassSummary[];
 }
-export async function createClass(userId: string, name: unknown) {
+export function className(name: unknown) {
   if (typeof name !== "string" || !name.trim() || name.length > 120)
     throw Error("Enter a class name");
-  const db = await tables();
+  return name.trim();
+}
+export async function createClass(userId: string, name: unknown) {
+  const validatedName = className(name);
+  const db = await classTables();
   const id = "c_" + randomUUID();
-  await db`INSERT INTO teamtrack_class VALUES(${id},${userId},${name.trim()})`;
+  await db`INSERT INTO teamtrack_class VALUES(${id},${userId},${validatedName})`;
   return id;
 }
 export async function requireClassOwner(userId: string, id: string) {
-  const db = await tables();
+  const db = await classTables();
   const rows =
     await db`SELECT 1 FROM teamtrack_class WHERE id=${id} AND owner_id=${userId}`;
   if (!rows.length) throw Error("Class access denied");
@@ -39,7 +43,7 @@ export async function attachClass(
   namespace: string,
 ) {
   await requireClassOwner(userId, classId);
-  const db = await tables();
+  const db = await classTables();
   await db.begin(async (tx) => {
     const rows =
       await tx`SELECT s.data FROM teamtrack_member m JOIN teamtrack_state s ON s.id=m.namespace WHERE m.user_id=${userId} AND m.namespace=${namespace}`;
@@ -58,13 +62,13 @@ export async function attachClass(
 export async function classMapping(
   userId: string,
 ): Promise<Record<string, string>> {
-  const db = await tables();
+  const db = await classTables();
   const rows =
     await db`SELECT cw.namespace,cw.class_id FROM teamtrack_class_workspace cw JOIN teamtrack_class c ON c.id=cw.class_id WHERE c.owner_id=${userId}`;
   return Object.fromEntries(rows.map((r) => [r.namespace, r.class_id]));
 }
 export async function monitorInvite(userId: string, namespace: string) {
-  const db = await tables();
+  const db = await classTables();
   const token = randomBytes(32).toString("hex");
   await db.begin(async (tx) => {
     const rows =
@@ -97,7 +101,7 @@ export async function joinMonitor(
   if (!/^[a-f0-9]{64}$/.test(token)) throw Error("Invalid professor invite");
   const me = await accountById(userId);
   if (!me) throw Error("Please sign in");
-  const db = await tables();
+  const db = await classTables();
   return await db.begin(async (tx) => {
     let classId = placement?.classId || "";
     if (classId) {
@@ -144,7 +148,7 @@ export async function removeMonitor(
   namespace: string,
   target: string,
 ) {
-  const db = await tables();
+  const db = await classTables();
   await db.begin(async (tx) => {
     const rows =
       await tx`SELECT data FROM teamtrack_state WHERE id=${namespace} FOR UPDATE`;

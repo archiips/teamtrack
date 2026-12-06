@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { sameOrigin, session, signIn, portalValue } from "@/lib/auth";
 import {
@@ -15,6 +16,16 @@ import {
   joinMonitor,
   removeMonitor,
 } from "@/lib/classes";
+const rosterInput = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(200),
+      section: z.string().trim().max(300),
+    }),
+  )
+  .max(1000)
+  .optional();
+
 export const dynamic = "force-dynamic";
 /** Create, join or switch workspaces; each re-issues the session for the chosen one. */
 export async function POST(req: Request) {
@@ -100,7 +111,22 @@ export async function POST(req: Request) {
         className:
           typeof body.className === "string" ? body.className : undefined,
       });
-    else if (body.action === "create") {
+    else if (body.action === "project.setup") {
+      if (a.portal !== "instructor")
+        throw Error("Choose the professor portal to set up a project");
+      const roster = rosterInput.safeParse(body.roster);
+      if (!roster.success) throw Error("Choose a valid Canvas roster");
+      namespace = await createWorkspace(
+        a.userId,
+        { ...body, role: "instructor" },
+        {
+          classId: typeof body.classId === "string" ? body.classId : "",
+          newClassName: body.className,
+          source: typeof body.source === "string" ? body.source : "",
+          roster: roster.data,
+        },
+      );
+    } else if (body.action === "create") {
       if (body.classId) {
         await requireClassOwner(a.userId, String(body.classId));
         if (body.role !== "instructor")
