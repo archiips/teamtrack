@@ -75,7 +75,7 @@ await rect(".team-summary", "profTeamRow");
 await rect(".stats", "profStats");
 rects.profFullHeight = await page.evaluate(() => document.body.scrollHeight);
 
-// 2. Alex overview, with a stepped Pip clip (idle float, then waving).
+// 2. Alex overview, with a stepped Track clip (idle float, then waving).
 await login("s1");
 await shot("alex-overview.jpg");
 const pipBox = await rect(".hero-pip", "alexPip");

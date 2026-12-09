@@ -39,7 +39,7 @@ Hook "Who did *what?*" → click TeamTrack in Canvas → embedded app with roste
 | 4–11s | Canvas course page; cursor clicks **TeamTrack** in course navigation | It lives inside your Canvas course. |
 | 11–17s | TeamTrack embedded in Canvas; roster sync highlighted | Your Canvas roster, already there. |
 | 17–27s | Professor overview; camera moves to team attention chips | See which teams need a hand, and why. |
-| 27–31s | Student (Alex) overview; Pip turns and waves | Pip points students to their next step. |
+| 27–31s | Student (Alex) overview; Track turns and waves | Track points students to their next step. |
 | 31–41s | Accept the agreement; type an update with an evidence link; share; mark done | Students log real evidence, not just checkboxes. |
 | 41–51s | Professor sees Alex's updated breakdown and the new contribution | Every contribution, recorded with who did it. |
 | 51–55s | "Supports faculty judgment. *Never* auto-grades." | — |

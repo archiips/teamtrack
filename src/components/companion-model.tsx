@@ -13,7 +13,7 @@ export default function CompanionModel({
   hero?: boolean;
   /** Turn toward the open panel and raise a hand. */
   active?: boolean;
-  /** Increment to make Pip hop and wave (e.g. after a save). */
+  /** Increment to make Track hop and wave (e.g. after a save). */
   cheer?: number;
   /** Nod now and then while there is something worth a look. */
   attention?: boolean;
@@ -248,7 +248,7 @@ export default function CompanionModel({
       draw();
     });
     seen.observe(el);
-    // Follow the cursor anywhere on the page, not just over Pip.
+    // Follow the cursor anywhere on the page, not just over Track.
     function look(e: PointerEvent) {
       if (reduced.matches) return;
       const b = el!.getBoundingClientRect(),

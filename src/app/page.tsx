@@ -557,7 +557,7 @@ export default function Page() {
             <div className="welcome-art">
               <CompanionModel hero />
               <span className="art-label">
-                Meet Pip. A little help, always nearby.
+                Meet Track. A little help, always nearby.
               </span>
             </div>
           </div>
@@ -766,12 +766,12 @@ export default function Page() {
     <>
       <button
         className="close"
-        aria-label="Close Pip's panel"
+        aria-label="Close Track's panel"
         onClick={() => setCompanion(false)}
       >
         <X size={14} />
       </button>
-      <strong>Hey, I’m Pip.</strong>
+      <strong>Hey, I’m Track.</strong>
       <p>
         {prof
           ? "Here’s where a little support could help right now."
@@ -802,7 +802,7 @@ export default function Page() {
         ))}
       </ul>
       <small className="pip-foot">
-        Pip only reads what your team records. Nothing here is graded.
+        Track only reads what your team records. Nothing here is graded.
       </small>
       <button
         className="text-button pip-hide"
@@ -812,7 +812,7 @@ export default function Page() {
           store("set");
         }}
       >
-        Hide Pip (bring it back from the footer)
+        Hide Track (bring it back from the footer)
       </button>
     </>
   );
@@ -1201,7 +1201,7 @@ export default function Page() {
                 <button
                   className="hero-pip-model"
                   aria-label={
-                    companion ? "Close Pip" : "Open Pip, your TeamTrack guide"
+                    companion ? "Close Track" : "Open Track, your TeamTrack guide"
                   }
                   aria-expanded={companion}
                   onClick={() => setCompanion(!companion)}
@@ -1217,7 +1217,7 @@ export default function Page() {
                   <div
                     className="companion-pop in-band"
                     role="dialog"
-                    aria-label="Pip, your TeamTrack guide"
+                    aria-label="Track, your TeamTrack guide"
                   >
                     {pipPanel}
                   </div>
@@ -2507,7 +2507,7 @@ export default function Page() {
                     store("remove");
                   }}
                 >
-                  Bring back Pip
+                  Bring back Track
                 </button>
               )}
               TeamTrack <span className="dot">·</span>{" "}
@@ -2539,7 +2539,7 @@ export default function Page() {
             <div
               className="companion-pop"
               role="dialog"
-              aria-label="Pip, your TeamTrack guide"
+              aria-label="Track, your TeamTrack guide"
             >
               {pipPanel}
             </div>
@@ -2548,7 +2548,7 @@ export default function Page() {
             className={`companion ${companion ? "open" : ""}`}
             onClick={() => setCompanion(!companion)}
             aria-label={
-              companion ? "Close Pip" : "Open Pip, your TeamTrack guide"
+              companion ? "Close Track" : "Open Track, your TeamTrack guide"
             }
             aria-expanded={companion}
           >
@@ -3928,7 +3928,7 @@ function TaskDrawer({
 // Storage can be blocked in third-party iframes (e.g. inside Canvas).
 function store(op: "get" | "set" | "remove") {
   try {
-    // v2: the old key was also set by the panel's X, which hid Pip by mistake.
+    // v2: the old key was also set by the panel's X, which hid Track by mistake.
     const key = "tt-pip-hidden-v2";
     localStorage.removeItem("tt-companion-dismissed");
     if (op === "get") return localStorage.getItem(key);

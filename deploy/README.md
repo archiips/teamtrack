@@ -105,7 +105,7 @@ Manual deploy after checks: `npx vercel --prod --yes`. Automatic GitHub deployme
 
 ## Demo script
 
-1. Open the public app and sign in as morgan@teamtrack.test. Point out Pip in the corner: open it to show what needs support (blocked task, pending agreements, unassigned students).
+1. Open the public app and sign in as morgan@teamtrack.test. Point out Track in the corner: open it to show what needs support (blocked task, pending agreements, unassigned students).
 2. Show teams needing support and inspect the blocked route task.
 3. Sign out and sign in as alex@teamtrack.test, accept the agreement, add evidence to the interview task and mark it done.
 4. Sign back in as the professor, inspect the recorded actor, evidence and event history.

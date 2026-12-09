@@ -1,4 +1,4 @@
-// Read-only captures for the features slide: a transparent Pip and the task board.
+// Read-only captures for the features slide: a transparent Track and the task board.
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
 
@@ -6,7 +6,7 @@ const BASE = process.env.CAPTURE_BASE || "https://teamtrack-kappa.vercel.app";
 const OUT = fileURLToPath(new URL("./work/shots/", import.meta.url));
 const browser = await chromium.launch({ channel: "chrome" });
 
-// 1. Pip on a transparent background (welcome page hero model).
+// 1. Track on a transparent background (welcome page hero model).
 {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
@@ -18,7 +18,7 @@ const browser = await chromium.launch({ channel: "chrome" });
     content: `html, body, .welcome, .welcome-story { background: transparent !important; }
       .welcome-story::before, .welcome-story::after, .doodles, .art-label, .model-fallback { display: none !important; }`,
   });
-  await page.mouse.move(80, 880); // Pip glances down-left, toward the board
+  await page.mouse.move(80, 880); // Track glances down-left, toward the board
   await page.waitForTimeout(2500);
   await page
     .locator(".welcome-art .hero-model")

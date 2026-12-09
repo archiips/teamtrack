@@ -233,7 +233,7 @@ const LONG_CAPS = [
   [4.7, 10.6, "It lives inside your Canvas course."],
   [11.3, 16.6, "Your Canvas roster, already there."],
   [17.5, 26.6, "See which teams need a hand, and why."],
-  [27.4, 31.2, "Pip points students to their next step."],
+  [27.4, 31.2, "Track points students to their next step."],
   [31.6, 41.2, "Students log real evidence, not just checkboxes."],
   [41.7, 50.6, "Every contribution, recorded with who did it."],
 ];
@@ -509,7 +509,7 @@ window.render = function render(t) {
   if (next && !next.cut) dip = Math.max(dip, seg(t, s.b - 0.25, s.b));
   $("dip").style.opacity = dip;
 
-  // Pip clip on Alex's overview.
+  // Track clip on Alex's overview.
   const pip = $("pip");
   if (s.pip) {
     const f = Math.max(0, Math.min(74, Math.floor((t - C.pipStart) * 30)));

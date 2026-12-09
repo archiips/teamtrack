@@ -32,7 +32,7 @@ await page.addStyleTag({
   content: "nextjs-portal { display: none !important; }",
 });
 await page.waitForTimeout(3500); // count-ups, ring and bar animations settle
-await page.mouse.move(900, 300); // Pip looks toward the content
+await page.mouse.move(900, 300); // Track looks toward the content
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${OUT}hero-overview-${THEME}.png` });
 await browser.close();
