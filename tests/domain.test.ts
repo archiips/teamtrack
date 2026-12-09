@@ -195,3 +195,126 @@ it("lets only instructors create dated project checkpoints", () => {
   });
   expect(s.checkpoints?.at(-1)?.title).toBe("Pilot review");
 });
+
+describe("assign a task to several teams", () => {
+  const batch = {
+    type: "task.createMany",
+    title: "Review the project brief",
+    due: "2030-12-01",
+    checkpoint: "Discover",
+    assignments: [
+      { teamId: "t1", ownerId: "s1" },
+      { teamId: "t2", ownerId: "s5" },
+    ],
+  };
+
+  it("creates independent tasks and history visible to their teams", () => {
+    const next = apply(seed(), "p1", batch);
+    const tasks = next.tasks.filter((task) => task.title === batch.title);
+    expect(
+      tasks.map(({ teamId, ownerId, status }) => ({ teamId, ownerId, status })),
+    ).toEqual(
+      batch.assignments.map((assignment) => ({
+        ...assignment,
+        status: "todo",
+      })),
+    );
+    expect(new Set(tasks.map((task) => task.id)).size).toBe(2);
+    expect(next.events.slice(0, 2).map((event) => event.entityId)).toEqual([
+      tasks[1].id,
+      tasks[0].id,
+    ]);
+    expect(
+      visible(next, "s1").tasks.some((task) => task.id === tasks[1].id),
+    ).toBe(false);
+    const updated = apply(next, "s1", {
+      type: "task.update",
+      id: tasks[0].id,
+      version: 1,
+      status: "done",
+    });
+    expect(updated.tasks.find((task) => task.id === tasks[1].id)?.status).toBe(
+      "todo",
+    );
+  });
+
+  it("denies students and rejects duplicate teams and cross-team owners", () => {
+    const original = seed();
+    expect(() => apply(original, "s1", batch)).toThrow(
+      "Instructor access required",
+    );
+    expect(() =>
+      apply(original, "p1", {
+        ...batch,
+        assignments: [batch.assignments[0], batch.assignments[0]],
+      }),
+    ).toThrow("Choose each team once");
+    expect(() =>
+      apply(original, "p1", {
+        ...batch,
+        assignments: [batch.assignments[0], { teamId: "t2", ownerId: "s1" }],
+      }),
+    ).toThrow("Owner must belong to this team");
+    expect(original.tasks.some((task) => task.title === batch.title)).toBe(
+      false,
+    );
+  });
+});
+
+describe("professor team moves", () => {
+  const move = {
+    type: "team.move",
+    teamId: "t1",
+    destinationId: "t2",
+    userId: "s1",
+  };
+
+  it("moves a student once and keeps completed work with the original team", () => {
+    const state = seed();
+    const source = state.teams[0];
+    source.leaderId = "s1";
+    const owned = state.tasks.filter((task) => task.ownerId === "s1");
+    expect(owned.length).toBeGreaterThan(0);
+    owned.forEach((task) => {
+      task.status = "done";
+    });
+    const next = apply(state, "p1", move);
+    expect(next.teams[0].memberIds).not.toContain("s1");
+    expect(next.teams[0].leaderId).toBe("s2");
+    expect(next.teams[0].accepted).not.toContain("s1");
+    expect(next.teams[1].memberIds.filter((id) => id === "s1")).toHaveLength(1);
+    expect(next.teams[1].accepted).not.toContain("s1");
+    expect(next.tasks).toEqual(state.tasks);
+    expect(visible(next, "s1").teams.map((team) => team.id)).toEqual(["t2"]);
+    expect(next.events.slice(0, 2).map(({ teamId }) => teamId)).toEqual([
+      "t2",
+      "t1",
+    ]);
+    expect(() => apply(next, "p1", move)).toThrow("not on this team");
+  });
+
+  it("requires a professor, a different team, and a handoff for open tasks", () => {
+    const state = seed();
+    expect(() => apply(state, "s1", move)).toThrow(
+      "Instructor access required",
+    );
+    expect(() => apply(state, "p1", { ...move, destinationId: "t1" })).toThrow(
+      "different team",
+    );
+    expect(() => apply(state, "p1", move)).toThrow("open tasks first");
+    expect(state.teams[0].memberIds).toContain("s1");
+    expect(state.teams[1].memberIds).not.toContain("s1");
+  });
+});
+
+it("explains how to assign a task when no team or owner was supplied", () => {
+  const task = {
+    type: "task.create",
+    title: "Plan the work",
+    due: "2030-12-01",
+  };
+  expect(() => apply(seed(), "p1", task)).toThrow("Choose a team");
+  expect(() => apply(seed(), "p1", { ...task, teamId: "t1" })).toThrow(
+    "Choose an owner",
+  );
+});

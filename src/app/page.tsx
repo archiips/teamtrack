@@ -110,6 +110,8 @@ export default function Page() {
     [filter, setFilter] = useState("all"),
     [board, setBoard] = useState(false),
     [newTask, setNewTask] = useState(false),
+    [assignToTeams, setAssignToTeams] = useState(false),
+    [taskTeamId, setTaskTeamId] = useState(""),
     [newTeam, setNewTeam] = useState(false),
     [editProject, setEditProject] = useState(false),
     [companion, setCompanion] = useState(false),
@@ -492,6 +494,11 @@ export default function Page() {
       setBusy(false);
     }
   }
+  function closeNewTask() {
+    setNewTask(false);
+    setAssignToTeams(false);
+    setTaskTeamId("");
+  }
   if (loading)
     return (
       <main className="loading">
@@ -606,7 +613,27 @@ export default function Page() {
     done = all.filter((t) => t.status === "done").length,
     blocked = all.filter((t) => t.blocker && t.status !== "done").length,
     task = s.tasks.find((t) => t.id === selected),
+    eligibleTaskTeams =
+      prof && !me.monitor
+        ? s.teams
+            .map((item) => ({
+              ...item,
+              owners: s.users.filter(
+                (user) =>
+                  user.active !== false && item.memberIds.includes(user.id),
+              ),
+            }))
+            .filter((item) => item.owners.length)
+        : [],
+    canAssignToTeams = eligibleTaskTeams.length > 1,
+    assignTaskBatch = canAssignToTeams && assignToTeams,
+    selectedTaskTeam =
+      eligibleTaskTeams.find((item) => item.id === taskTeamId) ||
+      eligibleTaskTeams.find((item) => item.id === team?.id) ||
+      eligibleTaskTeams[0],
     members = s.users.filter((u) => team?.memberIds.includes(u.id)),
+    taskOwners = prof ? selectedTaskTeam?.owners ?? [] : members.filter((u) => u.active !== false),
+    canCreateTask = !me.monitor && taskOwners.length > 0,
     leadId = team ? leaderOf(s, team) : undefined,
     leadName = s.users.find((u) => u.id === leadId)?.name || "your team leader",
     proposal = team?.proposal,
@@ -1210,10 +1237,10 @@ export default function Page() {
             ) : view === "tasks" || view === "overview" ? (
               <button
                 className="primary"
-                disabled={!team || !team.memberIds.length}
+                disabled={!canCreateTask}
                 title={
-                  team && !team.memberIds.length
-                    ? "Add members to this team first"
+                  !canCreateTask
+                    ? "Add a student to a team before creating a task"
                     : undefined
                 }
                 onClick={() => setNewTask(true)}
@@ -1597,13 +1624,15 @@ export default function Page() {
                             <ListTodo />
                             No tasks yet. Break the project into a few first
                             steps.
-                            <button
-                              className="primary"
-                              onClick={() => setNewTask(true)}
-                            >
-                              <Plus size={15} />
-                              Add the first task
-                            </button>
+                            {canCreateTask && (
+                              <button
+                                className="primary"
+                                onClick={() => setNewTask(true)}
+                              >
+                                <Plus size={15} />
+                                Add the first task
+                              </button>
+                            )}
                           </div>
                         ) : (
                           !tasks.some((t) => t.status !== "done") && (
@@ -1824,12 +1853,18 @@ export default function Page() {
                   <div className="empty">
                     <ListTodo />
                     No tasks here yet.
-                    <button
-                      className="text-button"
-                      onClick={() => setNewTask(true)}
-                    >
-                      Create a task
-                    </button>
+                    {canCreateTask ? (
+                      <button
+                        className="text-button"
+                        onClick={() => setNewTask(true)}
+                      >
+                        Create a task
+                      </button>
+                    ) : prof && !me.monitor ? (
+                      <button className="text-button" onClick={() => setView("team")}>
+                        Add students in Teams &amp; people
+                      </button>
+                    ) : null}
                   </div>
                 )}
               </section>
@@ -2543,32 +2578,45 @@ export default function Page() {
           command={command}
         />
       )}
-      {newTask && (
+      {newTask && canCreateTask && (
         <Modal
           error={error}
           title="A new step forward"
           subtitle="Give the work a clear owner and a little context."
-          onClose={() => setNewTask(false)}
+          onClose={closeNewTask}
         >
           <form
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
+              const taskFields = {
+                title: f.get("title"),
+                description: f.get("description"),
+                due: f.get("due"),
+                checkpoint: f.get("checkpoint"),
+              };
+              const assignments = assignTaskBatch
+                ? s.teams.flatMap(({ id }) => {
+                    const ownerId = f.get(`owner:${id}`);
+                    return ownerId ? [{ teamId: id, ownerId }] : [];
+                  })
+                : [];
               if (
                 await command(
-                  {
-                    type: "task.create",
-                    teamId: team?.id,
-                    title: f.get("title"),
-                    description: f.get("description"),
-                    ownerId: f.get("owner"),
-                    due: f.get("due"),
-                    checkpoint: f.get("checkpoint"),
-                  },
-                  "Task created",
+                  assignTaskBatch
+                    ? { type: "task.createMany", ...taskFields, assignments }
+                    : {
+                        type: "task.create",
+                        ...taskFields,
+                        teamId: prof ? selectedTaskTeam?.id : team?.id,
+                        ownerId: f.get("owner"),
+                      },
+                  assignTaskBatch
+                    ? `Task assigned to ${assignments.length} ${assignments.length === 1 ? "team" : "teams"}`
+                    : "Task created",
                 )
               )
-                setNewTask(false);
+                closeNewTask();
             }}
           >
             <label>
@@ -2588,17 +2636,58 @@ export default function Page() {
                 maxLength={4000}
               />
             </label>
-            <div className="form-grid">
+            {canAssignToTeams && (
               <label>
-                Owner
-                <select name="owner">
-                  {members.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
+                Assign to
+                <select
+                  value={assignTaskBatch ? "multiple" : "one"}
+                  onChange={(event) =>
+                    setAssignToTeams(event.target.value === "multiple")
+                  }
+                >
+                  <option value="one">One team</option>
+                  <option value="multiple">Multiple teams</option>
                 </select>
               </label>
+            )}
+            {assignTaskBatch && (
+              <div className="form-grid">
+                {eligibleTaskTeams.map(({ id, name, owners }) => (
+                  <label key={id}>
+                    Owner for {name}
+                    <select name={`owner:${id}`} defaultValue="">
+                      <option value="">Skip this team</option>
+                      {owners.map((user) => (
+                        <option key={user.id} value={user.id}>
+                          {user.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+            {!assignTaskBatch && prof && selectedTaskTeam && (
+              <label>
+                Team
+                <select value={selectedTaskTeam.id} onChange={(event) => setTaskTeamId(event.target.value)}>
+                  {eligibleTaskTeams.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            )}
+            <div className="form-grid">
+              {!assignTaskBatch && (
+                <label>
+                  Owner
+                  <select name="owner" key={selectedTaskTeam?.id ?? team?.id} required>
+                    {taskOwners.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 Due date
                 <input name="due" type="date" required defaultValue={today()} />
@@ -2623,7 +2712,7 @@ export default function Page() {
               <button
                 type="button"
                 className="secondary"
-                onClick={() => setNewTask(false)}
+                onClick={closeNewTask}
               >
                 Cancel
               </button>
@@ -3027,6 +3116,80 @@ export default function Page() {
                 </div>
               ))}
               {!people.length && <p className="form-note">No members yet.</p>}
+              {prof &&
+                !me.monitor &&
+                !group &&
+                s.teams.length > 1 &&
+                people.some(
+                  (person) =>
+                    person.role === "student" && person.active !== false,
+                ) && (
+                  <form
+                    onSubmit={async (event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      const fields = new FormData(form);
+                      const destinationId = fields.get("destination");
+                      const destination = s.teams.find(
+                        (item) => item.id === destinationId,
+                      );
+                      if (!destination) return;
+                      if (
+                        await command(
+                          {
+                            type: "team.move",
+                            teamId: t.id,
+                            destinationId,
+                            userId: fields.get("student"),
+                          },
+                          `Student moved to ${destination.name}`,
+                        )
+                      )
+                        form.reset();
+                    }}
+                  >
+                    <h3 className="modal-section">Move a student</h3>
+                    <div className="form-grid">
+                      <label>
+                        Student to move
+                        <select name="student" defaultValue="" required>
+                          <option value="" disabled>
+                            Choose a student
+                          </option>
+                          {people
+                            .filter(
+                              (person) =>
+                                person.role === "student" &&
+                                person.active !== false,
+                            )
+                            .map((person) => (
+                              <option key={person.id} value={person.id}>
+                                {person.name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label>
+                        Destination team
+                        <select name="destination" defaultValue="" required>
+                          <option value="" disabled>
+                            Choose a team
+                          </option>
+                          {s.teams
+                            .filter((item) => item.id !== t.id)
+                            .map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    </div>
+                    <button className="secondary" disabled={busy}>
+                      Move student
+                    </button>
+                  </form>
+                )}
               {prof && !me.monitor && unassigned.length > 0 && (
                 <form
                   onSubmit={async (e) => {

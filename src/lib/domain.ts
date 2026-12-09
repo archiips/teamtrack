@@ -271,31 +271,51 @@ export function apply(original: State, actorId: string, c: Command): State {
       `${t.status === "done" ? "Completed" : "Updated"} “${t.title}”`,
       t.id,
     );
-  } else if (c.type === "task.create") {
-    const team = access(c.teamId);
-    if (!team.memberIds.includes(String(c.ownerId)))
-      throw Error("Owner must belong to this team");
-    if (
-      typeof c.due !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(c.due) ||
-      !Number.isFinite(Date.parse(c.due))
-    )
-      throw Error("Choose a due date");
-    const t: Task = {
-      id: crypto.randomUUID(),
-      teamId: team.id,
-      title: text(c.title, 120),
-      description:
-        typeof c.description === "string" ? c.description.slice(0, 4000) : "",
-      ownerId: String(c.ownerId),
-      status: "todo",
-      due: c.due,
-      checkpoint: String(c.checkpoint || "Discover"),
-      blocker: "",
-      version: 1,
-    };
-    s.tasks.push(t);
-    event(team.id, `Created “${t.title}”`, t.id);
+  } else if (c.type === "task.create" || c.type === "task.createMany") {
+    const multiple = c.type === "task.createMany";
+    if (multiple) instructor();
+    const assignments = multiple ? c.assignments : [c];
+    if (!Array.isArray(assignments) || !assignments.length)
+      throw Error("Choose an owner for at least one team");
+
+    const due = dateOnly(c.due);
+    const title = text(c.title, 120);
+    const description =
+      typeof c.description === "string" ? c.description.slice(0, 4000) : "";
+    const checkpoint = String(c.checkpoint || "Discover");
+    const assignedTeams = new Set<string>();
+    for (const assignment of assignments) {
+      if (!assignment || typeof assignment !== "object")
+        throw Error("Choose a team and owner");
+      if (typeof assignment.teamId !== "string" || !assignment.teamId)
+        throw Error("Choose a team for this task");
+      const team = access(assignment.teamId);
+      if (typeof assignment.ownerId !== "string" || !assignment.ownerId)
+        throw Error("Choose an owner for this task");
+      const ownerId = assignment.ownerId;
+      if (
+        !team.memberIds.includes(ownerId) ||
+        !s.users.some((user) => user.id === ownerId && user.active !== false)
+      )
+        throw Error("Owner must belong to this team");
+      if (assignedTeams.has(team.id)) throw Error("Choose each team once");
+      assignedTeams.add(team.id);
+
+      const task: Task = {
+        id: crypto.randomUUID(),
+        teamId: team.id,
+        title,
+        description,
+        ownerId,
+        status: "todo",
+        due,
+        checkpoint,
+        blocker: "",
+        version: 1,
+      };
+      s.tasks.push(task);
+      event(team.id, `Created “${title}”`, task.id);
+    }
   } else if (c.type === "contribution.add" || c.type === "comment.add") {
     const t = s.tasks.find((x) => x.id === c.taskId);
     if (!t) throw Error("Access denied");
@@ -474,6 +494,31 @@ export function apply(original: State, actorId: string, c: Command): State {
       "Hand off your open tasks before leaving the team",
     );
     event(t.id, `Left the team`);
+  } else if (c.type === "team.move") {
+    instructor();
+    if (isGroup(s)) throw Error("Choose a class workspace to move a student");
+    const source = access(c.teamId);
+    const destination = access(c.destinationId);
+    if (source.id === destination.id) throw Error("Choose a different team");
+    const student = s.users.find(
+      (user) =>
+        user.id === c.userId &&
+        user.role === "student" &&
+        user.active !== false,
+    );
+    if (!student || !source.memberIds.includes(student.id))
+      throw Error("This student is not on this team");
+    if (destination.memberIds.includes(student.id))
+      throw Error("This student is already on the destination team");
+
+    removeMember(
+      source,
+      student.id,
+      `Reassign ${student.name}’s open tasks first`,
+    );
+    destination.memberIds.push(student.id);
+    event(source.id, `Moved ${student.name} to ${destination.name}`);
+    event(destination.id, `${student.name} joined from ${source.name}`);
   } else if (c.type === "team.update") {
     const t = access(c.teamId);
     if (c.name !== undefined) {
